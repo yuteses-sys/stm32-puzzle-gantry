@@ -1,0 +1,26 @@
+# dot files
+/.vscode/launch.json
+/.settings
+/.eide/log
+/.eide.usr.ctx.json
+
+# project out
+/build
+/bin
+/obj
+/out
+
+# eide template
+*.ept
+*.eide-template
+
+# Local IDE, debugger and build artifacts
+*.uvguix.*
+*.log
+*.log.lock
+*.lst
+JLinkSettings.ini
+__pycache__/
+*.pyc
+**/MDK-ARM/Ros_Car_Control/*
+!**/MDK-ARM/Ros_Car_Control/*.sct
