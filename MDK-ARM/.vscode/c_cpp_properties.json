@@ -5,6 +5,12 @@
             "includePath": [
                 "${workspaceFolder}/../Core/Inc",
                 "${workspaceFolder}/../HARDWARE",
+                "${workspaceFolder}/../HARDWARE/bsp_app",
+                "${workspaceFolder}/../HARDWARE/bsp_imu",
+                "${workspaceFolder}/../HARDWARE/bsp_motor",
+                "${workspaceFolder}/../HARDWARE/bsp_oled",
+                "${workspaceFolder}/../HARDWARE/bsp_uart",
+                "${workspaceFolder}/../BANLANCE",
                 "${workspaceFolder}/../Drivers/STM32F4xx_HAL_Driver/Inc",
                 "${workspaceFolder}/../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy",
                 "${workspaceFolder}/../Drivers/CMSIS/Device/ST/STM32F4xx/Include",

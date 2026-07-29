@@ -4,8 +4,8 @@ type: ARM
 deviceName: null
 packDir: null
 srcDirs:
-  - BANLANCE
   - HARDWARE
+  - SOFTWARE
 virtualFolder:
   name: <virtual_root>
   files: []
@@ -22,9 +22,15 @@ virtualFolder:
           folders:
             - name: Core
               files:
+                - path: HARDWARE/bsp_uart/Uart2.c
+                - path: HARDWARE/bsp_uart/uart1.c
+                - path: HARDWARE/bsp_imu/bsp_imu.c
+                - path: HARDWARE/bsp_imu/soft_i2c.c
+                - path: HARDWARE/bsp_motor/bsp_stepper_motor.c
+                - path: HARDWARE/bsp_oled/bsp_oled.c
+                - path: BANLANCE/pid_controller.c
                 - path: Core/Src/main.c
                 - path: Core/Src/gpio.c
-                - path: Core/Src/tim.c
                 - path: Core/Src/usart.c
                 - path: Core/Src/stm32f4xx_it.c
                 - path: Core/Src/stm32f4xx_hal_msp.c
@@ -34,8 +40,6 @@ virtualFolder:
       folders:
         - name: STM32F4xx_HAL_Driver
           files:
-            - path: Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_tim.c
-            - path: Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_tim_ex.c
             - path: Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_rcc.c
             - path: Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_rcc_ex.c
             - path: Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_flash.c
@@ -68,7 +72,6 @@ targets:
       defineList:
         - STM32F40_41xxx
         - USE_STDPERIPH_DRIVER
-        - __FPU_PRESENT=1
         - __TARGET_FPU_VFP
         - ARM_MATH_CM4
         - __CC_ARM
@@ -78,20 +81,24 @@ targets:
       incList:
         - Core/Inc
         - HARDWARE
+        - HARDWARE/bsp_app
+        - HARDWARE/bsp_imu
+        - HARDWARE/bsp_motor
+        - HARDWARE/bsp_oled
+        - HARDWARE/bsp_uart
+        - BANLANCE
         - Drivers/STM32F4xx_HAL_Driver/Inc
         - Drivers/STM32F4xx_HAL_Driver/Inc/Legacy
         - Drivers/CMSIS/Device/ST/STM32F4xx/Include
         - Drivers/CMSIS/Include
         - .cmsis/include
         - MDK-ARM/RTE/_Ros_Car_Control
-        - BANLANCE
-        - HARDWARE/bsp_app
-        - HARDWARE/bsp_imu
-        - HARDWARE/bsp_motor
-        - HARDWARE/bsp_oled
-        - HARDWARE/bsp_uart
       libList: []
-    excludeList: []
+    excludeList:
+      - HARDWARE/bsp_app/car_app.c
+      - HARDWARE/bsp_motor/bsp_encoder.c
+      - HARDWARE/bsp_motor/bsp_motor.c
+      - HARDWARE/bsp_motor/bsp_servo.c
     settings:
       debugger: cortex-debug
     toolchain: AC5

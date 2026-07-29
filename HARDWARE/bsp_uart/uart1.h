@@ -14,6 +14,7 @@ typedef struct
 } ROS_Command_t;
 
 void BSP_UART_StartReceive(void);
+uint8_t BSP_UART3_HasReceived(void);
 uint8_t BSP_UART1_Process(ROS_Command_t *command);
 uint8_t BSP_UART1_SendTelemetry(int32_t left_delta,
                                 int32_t right_delta,

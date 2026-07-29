@@ -57,6 +57,14 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
+#define MOTOR_DIR1_Pin GPIO_PIN_0
+#define MOTOR_DIR1_GPIO_Port GPIOC
+#define MOTOR_DIR2_Pin GPIO_PIN_1
+#define MOTOR_DIR2_GPIO_Port GPIOC
+#define MOTOR_DIR3_Pin GPIO_PIN_2
+#define MOTOR_DIR3_GPIO_Port GPIOC
+#define MOTOR_DIR4_Pin GPIO_PIN_3
+#define MOTOR_DIR4_GPIO_Port GPIOC
 #define I2C2_SCL_Pin GPIO_PIN_10
 #define I2C2_SCL_GPIO_Port GPIOB
 #define I2C2_SDA_Pin GPIO_PIN_11
@@ -69,6 +77,14 @@ void Error_Handler(void);
 #define OLED_SDA_GPIO_Port GPIOD
 #define OLED_SCL_Pin GPIO_PIN_14
 #define OLED_SCL_GPIO_Port GPIOD
+#define STEP_MOTOR1_Pin GPIO_PIN_6
+#define STEP_MOTOR1_GPIO_Port GPIOC
+#define STEP_MOTOR2_Pin GPIO_PIN_7
+#define STEP_MOTOR2_GPIO_Port GPIOC
+#define STEP_MOTOR3_Pin GPIO_PIN_8
+#define STEP_MOTOR3_GPIO_Port GPIOC
+#define STEP_MOTOR4_Pin GPIO_PIN_9
+#define STEP_MOTOR4_GPIO_Port GPIOC
 
 /* USER CODE BEGIN Private defines */
 
