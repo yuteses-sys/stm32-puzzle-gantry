@@ -417,6 +417,16 @@
               <FilePath>../HARDWARE/bsp_motor/bsp_stepper_motor.c</FilePath>
             </File>
             <File>
+              <FileName>gantry_axis.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../HARDWARE/bsp_motor/gantry_axis.c</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_delay.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../SOFTWARE/bsp_delay.c</FilePath>
+            </File>
+            <File>
               <FileName>bsp_oled.c</FileName>
               <FileType>1</FileType>
               <FilePath>../HARDWARE/bsp_oled/bsp_oled.c</FilePath>

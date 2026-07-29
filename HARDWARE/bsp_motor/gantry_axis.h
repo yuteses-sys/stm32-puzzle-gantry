@@ -1,0 +1,54 @@
+#ifndef GANTRY_AXIS_H
+#define GANTRY_AXIS_H
+
+#include "main.h"
+#include <stdbool.h>
+
+#define GANTRY_AXIS_MIN_PULSE_HZ 10U
+#define GANTRY_AXIS_MAX_PULSE_HZ 10000U
+
+typedef enum
+{
+    GANTRY_AXIS_X = 0U,
+    GANTRY_AXIS_Y,
+    GANTRY_AXIS_Z,
+    GANTRY_AXIS_COUNT
+} GantryAxis_t;
+
+typedef enum
+{
+    GANTRY_DIRECTION_TOWARD_MOTOR = 0U,
+    GANTRY_DIRECTION_AWAY_FROM_MOTOR,
+    GANTRY_DIRECTION_UP,
+    GANTRY_DIRECTION_DOWN
+} GantryDirection_t;
+
+typedef enum
+{
+    GANTRY_AXIS_OK = 0U,
+    GANTRY_AXIS_ERROR_INVALID_AXIS,
+    GANTRY_AXIS_ERROR_INVALID_DIRECTION,
+    GANTRY_AXIS_ERROR_INVALID_SPEED,
+    GANTRY_AXIS_ERROR_SPEED_DISABLED
+} GantryAxisResult_t;
+
+void GantryAxis_Init(void);
+GantryAxisResult_t GantryAxis_SetSpeed(GantryAxis_t axis, uint32_t pulse_hz);
+GantryAxisResult_t GantryAxis_SetXSpeed(uint32_t pulse_hz);
+GantryAxisResult_t GantryAxis_SetYSpeed(uint32_t pulse_hz);
+GantryAxisResult_t GantryAxis_SetZSpeed(uint32_t pulse_hz);
+uint32_t GantryAxis_GetSpeed(GantryAxis_t axis);
+GantryAxisResult_t GantryAxis_SetDirection(GantryAxis_t axis,
+                                           GantryDirection_t direction);
+GantryAxisResult_t GantryAxis_Move(GantryAxis_t axis, uint32_t pulse_count);
+void GantryAxis_Stop(GantryAxis_t axis);
+void GantryAxis_StopAll(void);
+bool GantryAxis_IsRunning(GantryAxis_t axis);
+GantryAxisResult_t GantryAxis_MoveXTowardMotor(uint32_t pulse_count);
+GantryAxisResult_t GantryAxis_MoveXAwayFromMotor(uint32_t pulse_count);
+GantryAxisResult_t GantryAxis_MoveYTowardMotor(uint32_t pulse_count);
+GantryAxisResult_t GantryAxis_MoveYAwayFromMotor(uint32_t pulse_count);
+GantryAxisResult_t GantryAxis_MoveZUp(uint32_t pulse_count);
+GantryAxisResult_t GantryAxis_MoveZDown(uint32_t pulse_count);
+
+#endif /* GANTRY_AXIS_H */

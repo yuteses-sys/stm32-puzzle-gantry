@@ -1,0 +1,352 @@
+#include "gantry_axis.h"
+#include "bsp_stepper_motor.h"
+
+typedef struct
+{
+    uint32_t pulse_hz;
+    GantryDirection_t direction;
+    volatile bool is_running;
+} GantryAxisState_t;
+
+static GantryAxisState_t gantry_axis_state[GANTRY_AXIS_COUNT];
+
+static bool GantryAxis_IsValidAxis(GantryAxis_t axis)
+{
+    return ((uint32_t)axis < (uint32_t)GANTRY_AXIS_COUNT);
+}
+
+static void GantryAxis_WritePulseLow(GantryAxis_t axis)
+{
+    switch (axis)
+    {
+        case GANTRY_AXIS_X:
+            BSP_StepperMotor_Write(BSP_STEPPER_MOTOR_3, GPIO_PIN_RESET);
+            break;
+
+        case GANTRY_AXIS_Y:
+            BSP_StepperMotor_WritePair(BSP_STEPPER_MOTOR_1,
+                                       BSP_STEPPER_MOTOR_2,
+                                       GPIO_PIN_RESET);
+            break;
+
+        case GANTRY_AXIS_Z:
+            BSP_StepperMotor_Write(BSP_STEPPER_MOTOR_4, GPIO_PIN_RESET);
+            break;
+
+        default:
+            break;
+    }
+}
+
+static void GantryAxis_OutputPulse(GantryAxis_t axis, uint32_t half_period_us)
+{
+    switch (axis)
+    {
+        case GANTRY_AXIS_X:
+            BSP_StepperMotor_Pulse(BSP_STEPPER_MOTOR_3, half_period_us);
+            break;
+
+        case GANTRY_AXIS_Y:
+            BSP_StepperMotor_PulsePair(BSP_STEPPER_MOTOR_1,
+                                       BSP_STEPPER_MOTOR_2,
+                                       half_period_us);
+            break;
+
+        case GANTRY_AXIS_Z:
+            BSP_StepperMotor_Pulse(BSP_STEPPER_MOTOR_4, half_period_us);
+            break;
+
+        default:
+            break;
+    }
+}
+
+void GantryAxis_Init(void)
+{
+    uint32_t axis;
+
+    BSP_StepperMotor_Init();
+
+    for (axis = 0U; axis < (uint32_t)GANTRY_AXIS_COUNT; ++axis)
+    {
+        gantry_axis_state[axis].pulse_hz = 0U;
+        gantry_axis_state[axis].is_running = false;
+    }
+
+    (void)GantryAxis_SetDirection(GANTRY_AXIS_X,
+                                  GANTRY_DIRECTION_TOWARD_MOTOR);
+    (void)GantryAxis_SetDirection(GANTRY_AXIS_Y,
+                                  GANTRY_DIRECTION_TOWARD_MOTOR);
+    (void)GantryAxis_SetDirection(GANTRY_AXIS_Z, GANTRY_DIRECTION_UP);
+}
+
+GantryAxisResult_t GantryAxis_SetSpeed(GantryAxis_t axis, uint32_t pulse_hz)
+{
+    if (!GantryAxis_IsValidAxis(axis))
+    {
+        return GANTRY_AXIS_ERROR_INVALID_AXIS;
+    }
+
+    if ((pulse_hz != 0U) &&
+        ((pulse_hz < GANTRY_AXIS_MIN_PULSE_HZ) ||
+         (pulse_hz > GANTRY_AXIS_MAX_PULSE_HZ)))
+    {
+        return GANTRY_AXIS_ERROR_INVALID_SPEED;
+    }
+
+    gantry_axis_state[axis].pulse_hz = pulse_hz;
+    return GANTRY_AXIS_OK;
+}
+
+GantryAxisResult_t GantryAxis_SetXSpeed(uint32_t pulse_hz)
+{
+    return GantryAxis_SetSpeed(GANTRY_AXIS_X, pulse_hz);
+}
+
+GantryAxisResult_t GantryAxis_SetYSpeed(uint32_t pulse_hz)
+{
+    return GantryAxis_SetSpeed(GANTRY_AXIS_Y, pulse_hz);
+}
+
+GantryAxisResult_t GantryAxis_SetZSpeed(uint32_t pulse_hz)
+{
+    return GantryAxis_SetSpeed(GANTRY_AXIS_Z, pulse_hz);
+}
+
+uint32_t GantryAxis_GetSpeed(GantryAxis_t axis)
+{
+    if (!GantryAxis_IsValidAxis(axis))
+    {
+        return 0U;
+    }
+
+    return gantry_axis_state[axis].pulse_hz;
+}
+
+GantryAxisResult_t GantryAxis_SetDirection(GantryAxis_t axis,
+                                           GantryDirection_t direction)
+{
+    if (!GantryAxis_IsValidAxis(axis))
+    {
+        return GANTRY_AXIS_ERROR_INVALID_AXIS;
+    }
+
+    switch (axis)
+    {
+        case GANTRY_AXIS_X:
+            if (direction == GANTRY_DIRECTION_TOWARD_MOTOR)
+            {
+                BSP_StepperMotor_SetDirection(BSP_STEPPER_MOTOR_3,
+                                              GPIO_PIN_RESET);
+            }
+            else if (direction == GANTRY_DIRECTION_AWAY_FROM_MOTOR)
+            {
+                BSP_StepperMotor_SetDirection(BSP_STEPPER_MOTOR_3,
+                                              GPIO_PIN_SET);
+            }
+            else
+            {
+                return GANTRY_AXIS_ERROR_INVALID_DIRECTION;
+            }
+            break;
+
+        case GANTRY_AXIS_Y:
+            if (direction == GANTRY_DIRECTION_TOWARD_MOTOR)
+            {
+                BSP_StepperMotor_SetDirection(BSP_STEPPER_MOTOR_1,
+                                              GPIO_PIN_SET);
+                BSP_StepperMotor_SetDirection(BSP_STEPPER_MOTOR_2,
+                                              GPIO_PIN_SET);
+            }
+            else if (direction == GANTRY_DIRECTION_AWAY_FROM_MOTOR)
+            {
+                BSP_StepperMotor_SetDirection(BSP_STEPPER_MOTOR_1,
+                                              GPIO_PIN_RESET);
+                BSP_StepperMotor_SetDirection(BSP_STEPPER_MOTOR_2,
+                                              GPIO_PIN_RESET);
+            }
+            else
+            {
+                return GANTRY_AXIS_ERROR_INVALID_DIRECTION;
+            }
+            break;
+
+        case GANTRY_AXIS_Z:
+            if (direction == GANTRY_DIRECTION_UP)
+            {
+                BSP_StepperMotor_SetDirection(BSP_STEPPER_MOTOR_4,
+                                              GPIO_PIN_RESET);
+            }
+            else if (direction == GANTRY_DIRECTION_DOWN)
+            {
+                BSP_StepperMotor_SetDirection(BSP_STEPPER_MOTOR_4,
+                                              GPIO_PIN_SET);
+            }
+            else
+            {
+                return GANTRY_AXIS_ERROR_INVALID_DIRECTION;
+            }
+            break;
+
+        default:
+            return GANTRY_AXIS_ERROR_INVALID_AXIS;
+    }
+
+    gantry_axis_state[axis].direction = direction;
+    return GANTRY_AXIS_OK;
+}
+
+GantryAxisResult_t GantryAxis_Move(GantryAxis_t axis, uint32_t pulse_count)
+{
+    uint32_t pulse_index;
+    uint32_t half_period_us;
+
+    if (!GantryAxis_IsValidAxis(axis))
+    {
+        return GANTRY_AXIS_ERROR_INVALID_AXIS;
+    }
+
+    if (gantry_axis_state[axis].pulse_hz == 0U)
+    {
+        GantryAxis_WritePulseLow(axis);
+        return GANTRY_AXIS_ERROR_SPEED_DISABLED;
+    }
+
+    if (pulse_count == 0U)
+    {
+        GantryAxis_WritePulseLow(axis);
+        return GANTRY_AXIS_OK;
+    }
+
+    half_period_us = 500000U / gantry_axis_state[axis].pulse_hz;
+    gantry_axis_state[axis].is_running = true;
+
+    for (pulse_index = 0U; pulse_index < pulse_count; ++pulse_index)
+    {
+        if (!gantry_axis_state[axis].is_running)
+        {
+            break;
+        }
+
+        GantryAxis_OutputPulse(axis, half_period_us);
+    }
+
+    gantry_axis_state[axis].is_running = false;
+    GantryAxis_WritePulseLow(axis);
+    return GANTRY_AXIS_OK;
+}
+
+void GantryAxis_Stop(GantryAxis_t axis)
+{
+    if (!GantryAxis_IsValidAxis(axis))
+    {
+        return;
+    }
+
+    gantry_axis_state[axis].is_running = false;
+    GantryAxis_WritePulseLow(axis);
+}
+
+void GantryAxis_StopAll(void)
+{
+    uint32_t axis;
+
+    for (axis = 0U; axis < (uint32_t)GANTRY_AXIS_COUNT; ++axis)
+    {
+        gantry_axis_state[axis].is_running = false;
+    }
+
+    BSP_StepperMotor_StopAll();
+}
+
+bool GantryAxis_IsRunning(GantryAxis_t axis)
+{
+    if (!GantryAxis_IsValidAxis(axis))
+    {
+        return false;
+    }
+
+    return gantry_axis_state[axis].is_running;
+}
+
+GantryAxisResult_t GantryAxis_MoveXTowardMotor(uint32_t pulse_count)
+{
+    GantryAxisResult_t result =
+        GantryAxis_SetDirection(GANTRY_AXIS_X,
+                                GANTRY_DIRECTION_TOWARD_MOTOR);
+
+    if (result != GANTRY_AXIS_OK)
+    {
+        return result;
+    }
+
+    return GantryAxis_Move(GANTRY_AXIS_X, pulse_count);
+}
+
+GantryAxisResult_t GantryAxis_MoveXAwayFromMotor(uint32_t pulse_count)
+{
+    GantryAxisResult_t result =
+        GantryAxis_SetDirection(GANTRY_AXIS_X,
+                                GANTRY_DIRECTION_AWAY_FROM_MOTOR);
+
+    if (result != GANTRY_AXIS_OK)
+    {
+        return result;
+    }
+
+    return GantryAxis_Move(GANTRY_AXIS_X, pulse_count);
+}
+
+GantryAxisResult_t GantryAxis_MoveYTowardMotor(uint32_t pulse_count)
+{
+    GantryAxisResult_t result =
+        GantryAxis_SetDirection(GANTRY_AXIS_Y,
+                                GANTRY_DIRECTION_TOWARD_MOTOR);
+
+    if (result != GANTRY_AXIS_OK)
+    {
+        return result;
+    }
+
+    return GantryAxis_Move(GANTRY_AXIS_Y, pulse_count);
+}
+
+GantryAxisResult_t GantryAxis_MoveYAwayFromMotor(uint32_t pulse_count)
+{
+    GantryAxisResult_t result =
+        GantryAxis_SetDirection(GANTRY_AXIS_Y,
+                                GANTRY_DIRECTION_AWAY_FROM_MOTOR);
+
+    if (result != GANTRY_AXIS_OK)
+    {
+        return result;
+    }
+
+    return GantryAxis_Move(GANTRY_AXIS_Y, pulse_count);
+}
+
+GantryAxisResult_t GantryAxis_MoveZUp(uint32_t pulse_count)
+{
+    GantryAxisResult_t result =
+        GantryAxis_SetDirection(GANTRY_AXIS_Z, GANTRY_DIRECTION_UP);
+
+    if (result != GANTRY_AXIS_OK)
+    {
+        return result;
+    }
+
+    return GantryAxis_Move(GANTRY_AXIS_Z, pulse_count);
+}
+
+GantryAxisResult_t GantryAxis_MoveZDown(uint32_t pulse_count)
+{
+    GantryAxisResult_t result =
+        GantryAxis_SetDirection(GANTRY_AXIS_Z, GANTRY_DIRECTION_DOWN);
+
+    if (result != GANTRY_AXIS_OK)
+    {
+        return result;
+    }
+
+    return GantryAxis_Move(GANTRY_AXIS_Z, pulse_count);
+}
