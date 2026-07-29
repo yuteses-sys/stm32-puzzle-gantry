@@ -29,7 +29,8 @@ typedef enum
     GANTRY_AXIS_ERROR_INVALID_AXIS,
     GANTRY_AXIS_ERROR_INVALID_DIRECTION,
     GANTRY_AXIS_ERROR_INVALID_SPEED,
-    GANTRY_AXIS_ERROR_SPEED_DISABLED
+    GANTRY_AXIS_ERROR_SPEED_DISABLED,
+    GANTRY_AXIS_ERROR_Z_LOWER_LIMIT
 } GantryAxisResult_t;
 
 void GantryAxis_Init(void);
@@ -44,6 +45,9 @@ GantryAxisResult_t GantryAxis_Move(GantryAxis_t axis, uint32_t pulse_count);
 void GantryAxis_Stop(GantryAxis_t axis);
 void GantryAxis_StopAll(void);
 bool GantryAxis_IsRunning(GantryAxis_t axis);
+uint32_t GantryAxis_GetZPositionPulses(void);
+void GantryAxis_SetZSafeReference(void);
+bool GantryAxis_IsZLowerLimitReached(void);
 GantryAxisResult_t GantryAxis_MoveXTowardMotor(uint32_t pulse_count);
 GantryAxisResult_t GantryAxis_MoveXAwayFromMotor(uint32_t pulse_count);
 GantryAxisResult_t GantryAxis_MoveYTowardMotor(uint32_t pulse_count);

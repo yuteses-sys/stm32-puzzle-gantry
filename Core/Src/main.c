@@ -94,25 +94,27 @@ int main(void)
   MX_USART1_UART_Init();
   MX_UART5_Init();
   /* USER CODE BEGIN 2 */
-  GantryAxis_Init();
 
+   GantryAxis_Init();
   (void)GantryAxis_SetXSpeed(AXIS_TEST_PULSE_HZ);
   (void)GantryAxis_SetYSpeed(AXIS_TEST_PULSE_HZ);
-  (void)GantryAxis_SetZSpeed(AXIS_TEST_PULSE_HZ);
+  (void)GantryAxis_SetZSpeed(AXIS_TEST_PULSE_HZ); 
+  GantryAxis_MoveZUp(100U);
+  GantryAxis_SetZSafeReference();
+  
+  // (void)GantryAxis_MoveYTowardMotor(AXIS_TEST_PULSE_COUNT);
+  // HAL_Delay(200U);
+  // (void)GantryAxis_MoveYAwayFromMotor(AXIS_TEST_PULSE_COUNT);
+  // HAL_Delay(200U);
 
-  (void)GantryAxis_MoveYTowardMotor(AXIS_TEST_PULSE_COUNT);
-  HAL_Delay(200U);
-  (void)GantryAxis_MoveYAwayFromMotor(AXIS_TEST_PULSE_COUNT);
-  HAL_Delay(200U);
+  // (void)GantryAxis_MoveXTowardMotor(AXIS_TEST_PULSE_COUNT);
+  // HAL_Delay(200U);
+  // (void)GantryAxis_MoveXAwayFromMotor(AXIS_TEST_PULSE_COUNT);
+  // HAL_Delay(200U);
 
-  (void)GantryAxis_MoveXTowardMotor(AXIS_TEST_PULSE_COUNT);
+  (void)GantryAxis_MoveZUp(1000);
   HAL_Delay(200U);
-  (void)GantryAxis_MoveXAwayFromMotor(AXIS_TEST_PULSE_COUNT);
-  HAL_Delay(200U);
-
-  (void)GantryAxis_MoveZUp(AXIS_TEST_PULSE_COUNT);
-  HAL_Delay(200U);
-  (void)GantryAxis_MoveZDown(AXIS_TEST_PULSE_COUNT);
+  (void)GantryAxis_MoveZDown(2000);
 
   GantryAxis_StopAll();
   /* USER CODE END 2 */

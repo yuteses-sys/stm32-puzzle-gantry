@@ -65,6 +65,12 @@ void Error_Handler(void);
 #define MOTOR_DIR3_GPIO_Port GPIOC
 #define MOTOR_DIR4_Pin GPIO_PIN_3
 #define MOTOR_DIR4_GPIO_Port GPIOC
+#define Return_ZeroY_Pin GPIO_PIN_4
+#define Return_ZeroY_GPIO_Port GPIOA
+#define Return_ZeroX_Pin GPIO_PIN_5
+#define Return_ZeroX_GPIO_Port GPIOA
+#define Magnet_Pin GPIO_PIN_6
+#define Magnet_GPIO_Port GPIOA
 #define I2C2_SCL_Pin GPIO_PIN_10
 #define I2C2_SCL_GPIO_Port GPIOB
 #define I2C2_SDA_Pin GPIO_PIN_11

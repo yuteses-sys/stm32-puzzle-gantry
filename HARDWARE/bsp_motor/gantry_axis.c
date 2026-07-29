@@ -9,6 +9,7 @@ typedef struct
 } GantryAxisState_t;
 
 static GantryAxisState_t gantry_axis_state[GANTRY_AXIS_COUNT];
+static uint32_t gantry_z_position_pulses;
 
 static bool GantryAxis_IsValidAxis(GantryAxis_t axis)
 {
@@ -61,6 +62,20 @@ static void GantryAxis_OutputPulse(GantryAxis_t axis, uint32_t half_period_us)
     }
 }
 
+static void GantryAxis_UpdateZPosition(void)
+{
+    if (gantry_axis_state[GANTRY_AXIS_Z].direction == GANTRY_DIRECTION_UP)
+    {
+        ++gantry_z_position_pulses;
+    }
+    else if ((gantry_axis_state[GANTRY_AXIS_Z].direction ==
+              GANTRY_DIRECTION_DOWN) &&
+             (gantry_z_position_pulses > 0U))
+    {
+        --gantry_z_position_pulses;
+    }
+}
+
 void GantryAxis_Init(void)
 {
     uint32_t axis;
@@ -72,6 +87,8 @@ void GantryAxis_Init(void)
         gantry_axis_state[axis].pulse_hz = 0U;
         gantry_axis_state[axis].is_running = false;
     }
+
+    gantry_z_position_pulses = 0U;
 
     (void)GantryAxis_SetDirection(GANTRY_AXIS_X,
                                   GANTRY_DIRECTION_TOWARD_MOTOR);
@@ -200,6 +217,7 @@ GantryAxisResult_t GantryAxis_Move(GantryAxis_t axis, uint32_t pulse_count)
 {
     uint32_t pulse_index;
     uint32_t half_period_us;
+    bool z_lower_limit_clamped = false;
 
     if (!GantryAxis_IsValidAxis(axis))
     {
@@ -218,6 +236,22 @@ GantryAxisResult_t GantryAxis_Move(GantryAxis_t axis, uint32_t pulse_count)
         return GANTRY_AXIS_OK;
     }
 
+    if ((axis == GANTRY_AXIS_Z) &&
+        (gantry_axis_state[axis].direction == GANTRY_DIRECTION_DOWN))
+    {
+        if (gantry_z_position_pulses == 0U)
+        {
+            GantryAxis_WritePulseLow(axis);
+            return GANTRY_AXIS_ERROR_Z_LOWER_LIMIT;
+        }
+
+        if (pulse_count > gantry_z_position_pulses)
+        {
+            pulse_count = gantry_z_position_pulses;
+            z_lower_limit_clamped = true;
+        }
+    }
+
     half_period_us = 500000U / gantry_axis_state[axis].pulse_hz;
     gantry_axis_state[axis].is_running = true;
 
@@ -229,10 +263,21 @@ GantryAxisResult_t GantryAxis_Move(GantryAxis_t axis, uint32_t pulse_count)
         }
 
         GantryAxis_OutputPulse(axis, half_period_us);
+
+        if (axis == GANTRY_AXIS_Z)
+        {
+            GantryAxis_UpdateZPosition();
+        }
     }
 
     gantry_axis_state[axis].is_running = false;
     GantryAxis_WritePulseLow(axis);
+
+    if (z_lower_limit_clamped && (gantry_z_position_pulses == 0U))
+    {
+        return GANTRY_AXIS_ERROR_Z_LOWER_LIMIT;
+    }
+
     return GANTRY_AXIS_OK;
 }
 
@@ -267,6 +312,22 @@ bool GantryAxis_IsRunning(GantryAxis_t axis)
     }
 
     return gantry_axis_state[axis].is_running;
+}
+
+uint32_t GantryAxis_GetZPositionPulses(void)
+{
+    return gantry_z_position_pulses;
+}
+
+void GantryAxis_SetZSafeReference(void)
+{
+    gantry_z_position_pulses = 0U;
+    GantryAxis_WritePulseLow(GANTRY_AXIS_Z);
+}
+
+bool GantryAxis_IsZLowerLimitReached(void)
+{
+    return (gantry_z_position_pulses == 0U);
 }
 
 GantryAxisResult_t GantryAxis_MoveXTowardMotor(uint32_t pulse_count)
