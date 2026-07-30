@@ -65,16 +65,18 @@ void Error_Handler(void);
 #define MOTOR_DIR3_GPIO_Port GPIOC
 #define MOTOR_DIR4_Pin GPIO_PIN_3
 #define MOTOR_DIR4_GPIO_Port GPIOC
-#define Return_ZeroY_Pin GPIO_PIN_4
+#define Return_ZeroY_Pin GPIO_PIN_2
 #define Return_ZeroY_GPIO_Port GPIOA
-#define Return_ZeroX_Pin GPIO_PIN_5
+#define Return_ZeroX_Pin GPIO_PIN_3
 #define Return_ZeroX_GPIO_Port GPIOA
-#define Magnet_Pin GPIO_PIN_6
-#define Magnet_GPIO_Port GPIOA
 #define I2C2_SCL_Pin GPIO_PIN_10
 #define I2C2_SCL_GPIO_Port GPIOB
 #define I2C2_SDA_Pin GPIO_PIN_11
 #define I2C2_SDA_GPIO_Port GPIOB
+#define Severo_Pin GPIO_PIN_14
+#define Severo_GPIO_Port GPIOB
+#define Magnet_Pin GPIO_PIN_15
+#define Magnet_GPIO_Port GPIOB
 #define OLED_DC_Pin GPIO_PIN_11
 #define OLED_DC_GPIO_Port GPIOD
 #define OLED_RST_Pin GPIO_PIN_12
@@ -91,6 +93,10 @@ void Error_Handler(void);
 #define STEP_MOTOR3_GPIO_Port GPIOC
 #define STEP_MOTOR4_Pin GPIO_PIN_9
 #define STEP_MOTOR4_GPIO_Port GPIOC
+#define K230_TX_Pin GPIO_PIN_12
+#define K230_TX_GPIO_Port GPIOC
+#define K230_RX_Pin GPIO_PIN_2
+#define K230_RX_GPIO_Port GPIOD
 
 /* USER CODE BEGIN Private defines */
 

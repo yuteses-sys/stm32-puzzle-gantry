@@ -1,52 +1,94 @@
 #include "pid_controller.h"
 
-#define MOTOR_PWM_MAX      8399
-#define MOTOR_PWM_MIN     (-MOTOR_PWM_MAX)
-#define PID_ERR_SUM_MAX    12000
-#define PID_ERR_SUM_MIN   (-PID_ERR_SUM_MAX)
+#include <float.h>
 
-PID_t Motor_Left_PID =
+static bool PID_IsFinite(float value)
 {
-    .Kp          = 1.0f,
-    .Ki          = 0.2f,
-    .Kd          = 0.0f,
-
-    .Error       = 0,
-    .Last_Error  = 0,
-    .Prev_Error  = 0,
-    .Err_Sum     = 0,
-    .Err_Sum_Max = PID_ERR_SUM_MAX,
-    .Err_Sum_Min = PID_ERR_SUM_MIN,
-
-    .Output      = 0.0f,
-};
-
-PID_t Motor_Right_PID =
-{
-    .Kp          = 1.0f,
-    .Ki          = 0.2f,
-    .Kd          = 0.0f,
-
-    .Error       = 0,
-    .Last_Error  = 0,
-    .Prev_Error  = 0,
-    .Err_Sum     = 0,
-    .Err_Sum_Max = PID_ERR_SUM_MAX,
-    .Err_Sum_Min = PID_ERR_SUM_MIN,
-
-    .Output      = 0.0f,
-};
-
-static void limit_Output(float *output)
-{
-    *output = (*output > MOTOR_PWM_MAX) ? MOTOR_PWM_MAX : *output;
-    *output = (*output < MOTOR_PWM_MIN) ? MOTOR_PWM_MIN : *output;
+    return ((value >= -FLT_MAX) && (value <= FLT_MAX));
 }
 
-static void limit_Err_Sum(PID_t *pid)
+static float PID_Clamp(float value, float minimum, float maximum)
 {
-    pid->Err_Sum = (pid->Err_Sum > pid->Err_Sum_Max) ? pid->Err_Sum_Max : pid->Err_Sum;
-    pid->Err_Sum = (pid->Err_Sum < pid->Err_Sum_Min) ? pid->Err_Sum_Min : pid->Err_Sum;
+    if (value > maximum)
+    {
+        return maximum;
+    }
+
+    if (value < minimum)
+    {
+        return minimum;
+    }
+
+    return value;
+}
+
+static bool PID_IsConfigValid(const PID_Config_t *config)
+{
+    if (config == 0)
+    {
+        return false;
+    }
+
+    if (!PID_IsFinite(config->kp) ||
+        !PID_IsFinite(config->ki) ||
+        !PID_IsFinite(config->kd) ||
+        !PID_IsFinite(config->output_min) ||
+        !PID_IsFinite(config->output_max) ||
+        !PID_IsFinite(config->integral_min) ||
+        !PID_IsFinite(config->integral_max) ||
+        !PID_IsFinite(config->deadband) ||
+        !PID_IsFinite(config->max_sample_time_s))
+    {
+        return false;
+    }
+
+    if ((config->kp < 0.0f) ||
+        (config->ki < 0.0f) ||
+        (config->kd < 0.0f) ||
+        (config->deadband < 0.0f) ||
+        (config->max_sample_time_s <= 0.0f))
+    {
+        return false;
+    }
+
+    if ((config->output_min >= config->output_max) ||
+        (config->output_min > 0.0f) ||
+        (config->output_max < 0.0f))
+    {
+        return false;
+    }
+
+    if ((config->integral_min > config->integral_max) ||
+        (config->integral_min > 0.0f) ||
+        (config->integral_max < 0.0f))
+    {
+        return false;
+    }
+
+    return true;
+}
+
+bool PID_Init(PID_t *pid, const PID_Config_t *config)
+{
+    if (pid == 0)
+    {
+        return false;
+    }
+
+    pid->initialized = false;
+    pid->integral = 0.0f;
+    pid->previous_error = 0.0f;
+    pid->output = 0.0f;
+    pid->has_previous_error = false;
+
+    if (!PID_IsConfigValid(config))
+    {
+        return false;
+    }
+
+    pid->config = *config;
+    pid->initialized = true;
+    return true;
 }
 
 void PID_Reset(PID_t *pid)
@@ -56,67 +98,85 @@ void PID_Reset(PID_t *pid)
         return;
     }
 
-    pid->Error = 0;
-    pid->Last_Error = 0;
-    pid->Prev_Error = 0;
-    pid->Err_Sum = 0;
-    pid->Output = 0.0f;
+    pid->integral = 0.0f;
+    pid->previous_error = 0.0f;
+    pid->output = 0.0f;
+    pid->has_previous_error = false;
 }
 
-int16_t PID_Position_Calculate(PID_t *pid, int16_t target, int16_t actual)
+bool PID_Update(PID_t *pid,
+                float target,
+                float measurement,
+                float sample_time_s,
+                float *output)
 {
-    float p_term;
-    float i_term;
-    float d_term;
+    float error;
+    float absolute_error;
+    float new_integral;
+    float derivative = 0.0f;
+    float new_output;
 
-    if (pid == 0)
+    if (output == 0)
     {
-        return 0;
+        return false;
     }
 
-    pid->Error = (int32_t)target - actual;
-    pid->Err_Sum += pid->Error;
-    limit_Err_Sum(pid);
+    *output = 0.0f;
 
-    p_term = pid->Kp * pid->Error;
-    i_term = pid->Ki * pid->Err_Sum;
-    d_term = pid->Kd * (pid->Error - pid->Last_Error);
-
-    pid->Output = p_term + i_term + d_term;
-    pid->Last_Error = pid->Error;
-
-    limit_Output(&pid->Output);
-
-    return (int16_t)pid->Output;
-}
-
-int16_t PID_Increment_Calculate(PID_t *pid, int16_t target, int16_t actual)
-{
-    float p_term;
-    float i_term;
-    float d_term;
-    float delta_output;
-
-    if (pid == 0)
+    if ((pid == 0) || !pid->initialized ||
+        !PID_IsFinite(target) ||
+        !PID_IsFinite(measurement) ||
+        !PID_IsFinite(sample_time_s) ||
+        (sample_time_s <= 0.0f) ||
+        (sample_time_s > pid->config.max_sample_time_s))
     {
-        return 0;
+        return false;
     }
 
-    pid->Error = (int32_t)target - actual;
+    error = target - measurement;
+    if (!PID_IsFinite(error))
+    {
+        return false;
+    }
 
-    p_term = pid->Kp * (pid->Error - pid->Last_Error);
-    i_term = pid->Ki * pid->Error;
-    d_term = pid->Kd * (pid->Error
-                      - 2 * pid->Last_Error
-                      + pid->Prev_Error);
+    absolute_error = (error < 0.0f) ? -error : error;
+    if (absolute_error <= pid->config.deadband)
+    {
+        pid->integral = 0.0f;
+        pid->previous_error = 0.0f;
+        pid->output = 0.0f;
+        pid->has_previous_error = false;
+        return true;
+    }
 
-    delta_output = p_term + i_term + d_term;
-    pid->Output += delta_output;
+    new_integral = pid->integral + (error * sample_time_s);
+    new_integral = PID_Clamp(new_integral,
+                             pid->config.integral_min,
+                             pid->config.integral_max);
 
-    limit_Output(&pid->Output);
+    if (pid->has_previous_error)
+    {
+        derivative = (error - pid->previous_error) / sample_time_s;
+    }
 
-    pid->Prev_Error = pid->Last_Error;
-    pid->Last_Error = pid->Error;
+    new_output = (pid->config.kp * error) +
+                 (pid->config.ki * new_integral) +
+                 (pid->config.kd * derivative);
 
-    return (int16_t)pid->Output;
+    if (!PID_IsFinite(new_output))
+    {
+        return false;
+    }
+
+    new_output = PID_Clamp(new_output,
+                           pid->config.output_min,
+                           pid->config.output_max);
+
+    pid->integral = new_integral;
+    pid->previous_error = error;
+    pid->output = new_output;
+    pid->has_previous_error = true;
+    *output = new_output;
+
+    return true;
 }

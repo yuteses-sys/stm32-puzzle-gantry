@@ -2,6 +2,7 @@
 #include "main.h"
 #include "usart.h"
 #include "Uart2.h"
+#include "k230_uart.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -243,7 +244,11 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 {
-    if (huart->Instance == ROS_UART_INSTANCE)
+    if (huart->Instance == UART5)
+    {
+        K230_UART_HandleError();
+    }
+    else if (huart->Instance == ROS_UART_INSTANCE)
     {
         (void)HAL_UART_AbortReceive(huart);
         __HAL_UART_CLEAR_OREFLAG(huart);

@@ -9,11 +9,50 @@ typedef struct
 } GantryAxisState_t;
 
 static GantryAxisState_t gantry_axis_state[GANTRY_AXIS_COUNT];
+static uint32_t gantry_xy_position_pulses[2U];
+static bool gantry_xy_is_homed[2U];
 static uint32_t gantry_z_position_pulses;
 
 static bool GantryAxis_IsValidAxis(GantryAxis_t axis)
 {
     return ((uint32_t)axis < (uint32_t)GANTRY_AXIS_COUNT);
+}
+
+static bool GantryAxis_IsXYAxis(GantryAxis_t axis)
+{
+    return ((axis == GANTRY_AXIS_X) || (axis == GANTRY_AXIS_Y));
+}
+
+bool GantryAxis_IsHomeSwitchTriggered(GantryAxis_t axis)
+{
+    GPIO_PinState pin_state;
+
+    switch (axis)
+    {
+        case GANTRY_AXIS_X:
+            pin_state = HAL_GPIO_ReadPin(Return_ZeroX_GPIO_Port,
+                                         Return_ZeroX_Pin);
+            break;
+
+        case GANTRY_AXIS_Y:
+            pin_state = HAL_GPIO_ReadPin(Return_ZeroY_GPIO_Port,
+                                         Return_ZeroY_Pin);
+            break;
+
+        default:
+            return false;
+    }
+
+    return (pin_state == GPIO_PIN_RESET);
+}
+
+static void GantryAxis_SetXYHomeReached(GantryAxis_t axis)
+{
+    if (GantryAxis_IsXYAxis(axis))
+    {
+        gantry_xy_position_pulses[(uint32_t)axis] = 0U;
+        gantry_xy_is_homed[(uint32_t)axis] = true;
+    }
 }
 
 static void GantryAxis_WritePulseLow(GantryAxis_t axis)
@@ -76,6 +115,31 @@ static void GantryAxis_UpdateZPosition(void)
     }
 }
 
+static void GantryAxis_UpdateXYPosition(GantryAxis_t axis)
+{
+    uint32_t *position;
+
+    if (!GantryAxis_IsXYAxis(axis) ||
+        !gantry_xy_is_homed[(uint32_t)axis])
+    {
+        return;
+    }
+
+    position = &gantry_xy_position_pulses[(uint32_t)axis];
+
+    if (gantry_axis_state[axis].direction ==
+        GANTRY_DIRECTION_AWAY_FROM_MOTOR)
+    {
+        ++(*position);
+    }
+    else if ((gantry_axis_state[axis].direction ==
+              GANTRY_DIRECTION_TOWARD_MOTOR) &&
+             (*position > 0U))
+    {
+        --(*position);
+    }
+}
+
 void GantryAxis_Init(void)
 {
     uint32_t axis;
@@ -88,6 +152,10 @@ void GantryAxis_Init(void)
         gantry_axis_state[axis].is_running = false;
     }
 
+    gantry_xy_position_pulses[GANTRY_AXIS_X] = 0U;
+    gantry_xy_position_pulses[GANTRY_AXIS_Y] = 0U;
+    gantry_xy_is_homed[GANTRY_AXIS_X] = false;
+    gantry_xy_is_homed[GANTRY_AXIS_Y] = false;
     gantry_z_position_pulses = 0U;
 
     (void)GantryAxis_SetDirection(GANTRY_AXIS_X,
@@ -218,6 +286,7 @@ GantryAxisResult_t GantryAxis_Move(GantryAxis_t axis, uint32_t pulse_count)
     uint32_t pulse_index;
     uint32_t half_period_us;
     bool z_lower_limit_clamped = false;
+    bool home_switch_reached = false;
 
     if (!GantryAxis_IsValidAxis(axis))
     {
@@ -262,12 +331,35 @@ GantryAxisResult_t GantryAxis_Move(GantryAxis_t axis, uint32_t pulse_count)
             break;
         }
 
+        if (GantryAxis_IsXYAxis(axis) &&
+            (gantry_axis_state[axis].direction ==
+             GANTRY_DIRECTION_TOWARD_MOTOR) &&
+            GantryAxis_IsHomeSwitchTriggered(axis))
+        {
+            home_switch_reached = true;
+            GantryAxis_SetXYHomeReached(axis);
+            break;
+        }
+
         GantryAxis_OutputPulse(axis, half_period_us);
 
         if (axis == GANTRY_AXIS_Z)
         {
             GantryAxis_UpdateZPosition();
         }
+        else
+        {
+            GantryAxis_UpdateXYPosition(axis);
+        }
+    }
+
+    if (GantryAxis_IsXYAxis(axis) &&
+        (gantry_axis_state[axis].direction ==
+         GANTRY_DIRECTION_TOWARD_MOTOR) &&
+        GantryAxis_IsHomeSwitchTriggered(axis))
+    {
+        home_switch_reached = true;
+        GantryAxis_SetXYHomeReached(axis);
     }
 
     gantry_axis_state[axis].is_running = false;
@@ -276,6 +368,11 @@ GantryAxisResult_t GantryAxis_Move(GantryAxis_t axis, uint32_t pulse_count)
     if (z_lower_limit_clamped && (gantry_z_position_pulses == 0U))
     {
         return GANTRY_AXIS_ERROR_Z_LOWER_LIMIT;
+    }
+
+    if (home_switch_reached)
+    {
+        return GANTRY_AXIS_ERROR_HOME_SWITCH_TRIGGERED;
     }
 
     return GANTRY_AXIS_OK;
@@ -314,6 +411,26 @@ bool GantryAxis_IsRunning(GantryAxis_t axis)
     return gantry_axis_state[axis].is_running;
 }
 
+bool GantryAxis_IsHomed(GantryAxis_t axis)
+{
+    if (!GantryAxis_IsXYAxis(axis))
+    {
+        return false;
+    }
+
+    return gantry_xy_is_homed[(uint32_t)axis];
+}
+
+uint32_t GantryAxis_GetXPositionPulses(void)
+{
+    return gantry_xy_position_pulses[GANTRY_AXIS_X];
+}
+
+uint32_t GantryAxis_GetYPositionPulses(void)
+{
+    return gantry_xy_position_pulses[GANTRY_AXIS_Y];
+}
+
 uint32_t GantryAxis_GetZPositionPulses(void)
 {
     return gantry_z_position_pulses;
@@ -328,6 +445,71 @@ void GantryAxis_SetZSafeReference(void)
 bool GantryAxis_IsZLowerLimitReached(void)
 {
     return (gantry_z_position_pulses == 0U);
+}
+
+GantryAxisResult_t GantryAxis_Home(GantryAxis_t axis,
+                                   uint32_t max_pulse_count)
+{
+    GantryAxisResult_t result;
+
+    if (!GantryAxis_IsValidAxis(axis))
+    {
+        return GANTRY_AXIS_ERROR_INVALID_AXIS;
+    }
+
+    if (!GantryAxis_IsXYAxis(axis))
+    {
+        return GANTRY_AXIS_ERROR_HOME_NOT_SUPPORTED;
+    }
+
+    gantry_xy_is_homed[(uint32_t)axis] = false;
+
+    if (GantryAxis_IsHomeSwitchTriggered(axis))
+    {
+        GantryAxis_SetXYHomeReached(axis);
+        GantryAxis_WritePulseLow(axis);
+        return GANTRY_AXIS_OK;
+    }
+
+    if (max_pulse_count == 0U)
+    {
+        GantryAxis_WritePulseLow(axis);
+        return GANTRY_AXIS_ERROR_HOME_TIMEOUT;
+    }
+
+    result = GantryAxis_SetDirection(axis,
+                                     GANTRY_DIRECTION_TOWARD_MOTOR);
+    if (result != GANTRY_AXIS_OK)
+    {
+        return result;
+    }
+
+    result = GantryAxis_Move(axis, max_pulse_count);
+    if ((result == GANTRY_AXIS_ERROR_HOME_SWITCH_TRIGGERED) ||
+        GantryAxis_IsHomeSwitchTriggered(axis))
+    {
+        GantryAxis_SetXYHomeReached(axis);
+        GantryAxis_WritePulseLow(axis);
+        return GANTRY_AXIS_OK;
+    }
+
+    if (result != GANTRY_AXIS_OK)
+    {
+        return result;
+    }
+
+    GantryAxis_WritePulseLow(axis);
+    return GANTRY_AXIS_ERROR_HOME_TIMEOUT;
+}
+
+GantryAxisResult_t GantryAxis_HomeX(uint32_t max_pulse_count)
+{
+    return GantryAxis_Home(GANTRY_AXIS_X, max_pulse_count);
+}
+
+GantryAxisResult_t GantryAxis_HomeY(uint32_t max_pulse_count)
+{
+    return GantryAxis_Home(GANTRY_AXIS_Y, max_pulse_count);
 }
 
 GantryAxisResult_t GantryAxis_MoveXTowardMotor(uint32_t pulse_count)

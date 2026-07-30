@@ -30,7 +30,10 @@ typedef enum
     GANTRY_AXIS_ERROR_INVALID_DIRECTION,
     GANTRY_AXIS_ERROR_INVALID_SPEED,
     GANTRY_AXIS_ERROR_SPEED_DISABLED,
-    GANTRY_AXIS_ERROR_Z_LOWER_LIMIT
+    GANTRY_AXIS_ERROR_Z_LOWER_LIMIT,
+    GANTRY_AXIS_ERROR_HOME_NOT_SUPPORTED,
+    GANTRY_AXIS_ERROR_HOME_SWITCH_TRIGGERED,
+    GANTRY_AXIS_ERROR_HOME_TIMEOUT
 } GantryAxisResult_t;
 
 void GantryAxis_Init(void);
@@ -45,9 +48,17 @@ GantryAxisResult_t GantryAxis_Move(GantryAxis_t axis, uint32_t pulse_count);
 void GantryAxis_Stop(GantryAxis_t axis);
 void GantryAxis_StopAll(void);
 bool GantryAxis_IsRunning(GantryAxis_t axis);
+bool GantryAxis_IsHomeSwitchTriggered(GantryAxis_t axis);
+bool GantryAxis_IsHomed(GantryAxis_t axis);
+uint32_t GantryAxis_GetXPositionPulses(void);
+uint32_t GantryAxis_GetYPositionPulses(void);
 uint32_t GantryAxis_GetZPositionPulses(void);
 void GantryAxis_SetZSafeReference(void);
 bool GantryAxis_IsZLowerLimitReached(void);
+GantryAxisResult_t GantryAxis_Home(GantryAxis_t axis,
+                                   uint32_t max_pulse_count);
+GantryAxisResult_t GantryAxis_HomeX(uint32_t max_pulse_count);
+GantryAxisResult_t GantryAxis_HomeY(uint32_t max_pulse_count);
 GantryAxisResult_t GantryAxis_MoveXTowardMotor(uint32_t pulse_count);
 GantryAxisResult_t GantryAxis_MoveXAwayFromMotor(uint32_t pulse_count);
 GantryAxisResult_t GantryAxis_MoveYTowardMotor(uint32_t pulse_count);
