@@ -51,7 +51,12 @@ BSP_ServoResult_t BSP_Servo_SetAngle(uint16_t angle_deg)
         return BSP_SERVO_ERROR_NOT_INITIALIZED;
     }
 
+#if BSP_SERVO_MIN_ANGLE_DEG > 0U
+    if ((angle_deg < BSP_SERVO_MIN_ANGLE_DEG) ||
+        (angle_deg > BSP_SERVO_MAX_ANGLE_DEG))
+#else
     if (angle_deg > BSP_SERVO_MAX_ANGLE_DEG)
+#endif
     {
         return BSP_SERVO_ERROR_INVALID_ANGLE;
     }
@@ -67,6 +72,11 @@ BSP_ServoResult_t BSP_Servo_SetAngle(uint16_t angle_deg)
 uint16_t BSP_Servo_GetTargetAngle(void)
 {
     return bsp_servo_target_angle_deg;
+}
+
+bool BSP_Servo_IsInitialized(void)
+{
+    return bsp_servo_initialized;
 }
 
 BSP_ServoResult_t BSP_Servo_Stop(void)

@@ -25,25 +25,16 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "gantry_axis.h"
-#include "bsp_oled.h"
-#include "bsp_servo.h"
-#include "k230_uart.h"
+#include "gantry_app.h"
+#include "bsp_magnet_key.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
-
 /* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-#define AXIS_TEST_PULSE_HZ 3000U
-#define AXIS_TEST_PULSE_COUNT 1000U
-#define SERVO_TEST_ENABLE 1U
-#define SERVO_TEST_INTERVAL_MS 2000U
-#define SERVO_TEST_MIN_ANGLE_DEG 45U
-#define SERVO_TEST_MAX_ANGLE_DEG 135U
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -54,72 +45,15 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-static uint32_t home_display_tick = 0U;
-#if SERVO_TEST_ENABLE
-static uint32_t servo_test_tick = 0U;
-static uint16_t servo_test_angle_deg = SERVO_TEST_MIN_ANGLE_DEG;
-#endif
-static volatile uint32_t k230_received_frame_count = 0U;
-static volatile uint8_t k230_last_message_type = 0U;
-static volatile uint16_t k230_last_plan_id = 0U;
-static K230_UART_Job_t k230_last_job;
-static K230_UART_K230Heartbeat_t k230_last_heartbeat;
-static volatile uint8_t k230_job_received = 0U;
-static volatile uint8_t k230_heartbeat_received = 0U;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 /* USER CODE BEGIN PFP */
-static void App_UpdateHomeDisplay(void);
-static void App_HandleK230Frame(const K230_UART_Frame_t *frame);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-static void App_UpdateHomeDisplay(void)
-{
-  bool x_home_triggered =
-      GantryAxis_IsHomeSwitchTriggered(GANTRY_AXIS_X);
-  bool y_home_triggered =
-      GantryAxis_IsHomeSwitchTriggered(GANTRY_AXIS_Y);
-
-  BSP_OLED_ShowString(0U, 0U, "X HOME:", 1U);
-  BSP_OLED_ShowString(54U, 0U,
-                      x_home_triggered ? "ON " : "OFF", 1U);
-  BSP_OLED_ShowString(0U, 16U, "Y HOME:", 1U);
-  BSP_OLED_ShowString(54U, 16U,
-                      y_home_triggered ? "ON " : "OFF", 1U);
-  BSP_OLED_ShowString(0U, 32U,
-                      (x_home_triggered && y_home_triggered) ?
-                          "XY HOME:OK" : "XY HOME:NO",
-                      1U);
-  BSP_OLED_Refresh();
-}
-
-static void App_HandleK230Frame(const K230_UART_Frame_t *frame)
-{
-  if (frame == NULL)
-  {
-    return;
-  }
-
-  ++k230_received_frame_count;
-  k230_last_message_type = frame->type;
-  k230_last_plan_id = frame->plan_id;
-
-  if (K230_UART_DecodeJob(frame, &k230_last_job))
-  {
-    k230_job_received = 1U;
-  }
-
-  if (K230_UART_DecodeK230Heartbeat(frame,
-                                    &k230_last_heartbeat))
-  {
-    k230_heartbeat_received = 1U;
-  }
-}
-
 /* USER CODE END 0 */
 
 /**
@@ -158,49 +92,13 @@ int main(void)
   MX_USART1_UART_Init();
   MX_UART5_Init();
   MX_TIM12_Init();
+  BSP_MagnetKey_Init();
+  BSP_Alarm_Init();
   /* USER CODE BEGIN 2 */
-
-  if (K230_UART_Init(App_HandleK230Frame) != K230_UART_OK)
+  if (GantryApp_Init() != GANTRY_APP_OK)
   {
     Error_Handler();
   }
-
-  if (K230_UART_SendHello() != K230_UART_OK)
-  {
-    Error_Handler();
-  }
-
-  GantryAxis_Init();
-  BSP_OLED_Init();
-  if (BSP_Servo_Init() != BSP_SERVO_OK)
-  {
-    Error_Handler();
-  }
-  App_UpdateHomeDisplay();
-  (void)GantryAxis_SetXSpeed(AXIS_TEST_PULSE_HZ);
-  (void)GantryAxis_SetYSpeed(AXIS_TEST_PULSE_HZ);
-  (void)GantryAxis_SetZSpeed(AXIS_TEST_PULSE_HZ); 
-  GantryAxis_MoveZUp(100U);
-  GantryAxis_SetZSafeReference();
-
-  // GantryAxis_Home(GANTRY_AXIS_X, 20000U);
-  // GantryAxis_Home(GANTRY_AXIS_Y, 20000U);
-
-  // (void)GantryAxis_MoveYTowardMotor(AXIS_TEST_PULSE_COUNT);
-  // HAL_Delay(200U);
-  // (void)GantryAxis_MoveYAwayFromMotor(AXIS_TEST_PULSE_COUNT);
-  // HAL_Delay(200U);
-
-  // (void)GantryAxis_MoveXTowardMotor(AXIS_TEST_PULSE_COUNT);
-  // HAL_Delay(200U);
-  // (void)GantryAxis_MoveXAwayFromMotor(AXIS_TEST_PULSE_COUNT);
-  // HAL_Delay(200U);
-
-  // (void)GantryAxis_MoveZUp(3000);
-  // HAL_Delay(200U);
-  (void)GantryAxis_MoveZDown(2000);
-
-  GantryAxis_StopAll();
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -210,10 +108,7 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    K230_UART_Process();
-
-
-
+    GantryApp_Process();
   }
   /* USER CODE END 3 */
 }
@@ -285,7 +180,7 @@ void Error_Handler(void)
 }
 #ifdef USE_FULL_ASSERT
 /**
-  * @brief  Reports the name of the source file and the source line number
+  * @brief  Reports the name of the source file and the line number
   *         where the assert_param error has occurred.
   * @param  file: pointer to the source file name
   * @param  line: assert_param error line source number
@@ -294,8 +189,8 @@ void Error_Handler(void)
 void assert_failed(uint8_t *file, uint32_t line)
 {
   /* USER CODE BEGIN 6 */
-  /* User can add his own implementation to report the file name and line number,
-     ex: printf("Wrong parameters value: file %s on line %d\r\n", file, line) */
+  /* User can add his own implementation to report the name of the source file and
+     the line number, ex: printf("Wrong parameters value: file %s on line %d\\r\\n", file, line) */
   /* USER CODE END 6 */
 }
 #endif /* USE_FULL_ASSERT */

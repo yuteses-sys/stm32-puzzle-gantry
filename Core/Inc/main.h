@@ -69,6 +69,8 @@ void Error_Handler(void);
 #define Return_ZeroY_GPIO_Port GPIOA
 #define Return_ZeroX_Pin GPIO_PIN_3
 #define Return_ZeroX_GPIO_Port GPIOA
+#define LED_Pin GPIO_PIN_8
+#define LED_GPIO_Port GPIOE
 #define I2C2_SCL_Pin GPIO_PIN_10
 #define I2C2_SCL_GPIO_Port GPIOB
 #define I2C2_SDA_Pin GPIO_PIN_11
@@ -93,6 +95,8 @@ void Error_Handler(void);
 #define STEP_MOTOR3_GPIO_Port GPIOC
 #define STEP_MOTOR4_Pin GPIO_PIN_9
 #define STEP_MOTOR4_GPIO_Port GPIOC
+#define Buzzer_Pin GPIO_PIN_8
+#define Buzzer_GPIO_Port GPIOA
 #define K230_TX_Pin GPIO_PIN_12
 #define K230_TX_GPIO_Port GPIOC
 #define K230_RX_Pin GPIO_PIN_2

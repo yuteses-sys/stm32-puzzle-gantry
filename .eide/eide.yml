@@ -23,14 +23,19 @@ virtualFolder:
             - name: Core
               files:
                 - path: HARDWARE/bsp_uart/Uart2.c
+                - path: HARDWARE/bsp_uart/k230_uart.c
                 - path: HARDWARE/bsp_uart/uart1.c
                 - path: HARDWARE/bsp_imu/bsp_imu.c
                 - path: HARDWARE/bsp_imu/soft_i2c.c
                 - path: HARDWARE/bsp_motor/bsp_stepper_motor.c
+                - path: HARDWARE/bsp_motor/gantry_axis.c
+                - path: HARDWARE/bsp_servo.c
+                - path: SOFTWARE/bsp_delay.c
                 - path: HARDWARE/bsp_oled/bsp_oled.c
                 - path: BANLANCE/pid_controller.c
                 - path: Core/Src/main.c
                 - path: Core/Src/gpio.c
+                - path: Core/Src/dma.c
                 - path: Core/Src/tim.c
                 - path: Core/Src/usart.c
                 - path: Core/Src/stm32f4xx_it.c
@@ -41,6 +46,8 @@ virtualFolder:
       folders:
         - name: STM32F4xx_HAL_Driver
           files:
+            - path: Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_tim.c
+            - path: Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_tim_ex.c
             - path: Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_rcc.c
             - path: Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_rcc_ex.c
             - path: Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_flash.c
@@ -54,8 +61,6 @@ virtualFolder:
             - path: Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_cortex.c
             - path: Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal.c
             - path: Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_exti.c
-            - path: Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_tim.c
-            - path: Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_tim_ex.c
             - path: Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_uart.c
           folders: []
         - name: CMSIS
@@ -89,6 +94,7 @@ targets:
         - HARDWARE/bsp_motor
         - HARDWARE/bsp_oled
         - HARDWARE/bsp_uart
+        - SOFTWARE
         - BANLANCE
         - Drivers/STM32F4xx_HAL_Driver/Inc
         - Drivers/STM32F4xx_HAL_Driver/Inc/Legacy
@@ -97,11 +103,7 @@ targets:
         - .cmsis/include
         - MDK-ARM/RTE/_Ros_Car_Control
       libList: []
-    excludeList:
-      - HARDWARE/bsp_app/car_app.c
-      - HARDWARE/bsp_motor/bsp_encoder.c
-      - HARDWARE/bsp_motor/bsp_motor.c
-      - HARDWARE/bsp_motor/bsp_servo.c
+    excludeList: []
     settings:
       debugger: cortex-debug
     toolchain: AC5

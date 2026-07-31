@@ -42,6 +42,7 @@ static K230_UART_FrameHandler_t k230_frame_handler;
 static K230_UART_Stats_t k230_stats;
 static uint16_t k230_tx_sequence;
 static bool k230_initialized;
+static K230_UART_Transport_t k230_transport;
 
 static uint32_t K230_UART_EnterCritical(void)
 {
@@ -81,6 +82,24 @@ static void K230_UART_PutLe16(uint8_t *data, uint16_t value)
 {
     data[0] = (uint8_t)value;
     data[1] = (uint8_t)(value >> 8);
+}
+
+static void K230_UART_PutLe32(uint8_t *data, uint32_t value)
+{
+    data[0] = (uint8_t)value;
+    data[1] = (uint8_t)(value >> 8);
+    data[2] = (uint8_t)(value >> 16);
+    data[3] = (uint8_t)(value >> 24);
+}
+
+static UART_HandleTypeDef *K230_UART_GetTxHandle(void)
+{
+    if (k230_transport == K230_UART_TRANSPORT_USART1)
+    {
+        return &huart1;
+    }
+
+    return &K230_UART_HANDLE;
 }
 
 uint16_t K230_UART_Crc16CcittFalse(const uint8_t *data, uint16_t length)
@@ -328,7 +347,7 @@ static void K230_UART_TryStartTx(void)
     }
 
     k230_tx_active = true;
-    status = HAL_UART_Transmit_IT(&K230_UART_HANDLE,
+    status = HAL_UART_Transmit_IT(K230_UART_GetTxHandle(),
                                   k230_tx_queue[k230_tx_head].data,
                                   k230_tx_queue[k230_tx_head].length);
     if (status != HAL_OK)
@@ -383,6 +402,7 @@ K230_UART_Result_t K230_UART_Init(K230_UART_FrameHandler_t frame_handler)
     }
 
     primask = K230_UART_EnterCritical();
+    k230_transport = K230_UART_TRANSPORT_UART5;
 
     k230_initialized = false;
     k230_rx_head = 0U;
@@ -406,7 +426,33 @@ K230_UART_Result_t K230_UART_Init(K230_UART_FrameHandler_t frame_handler)
         return K230_UART_ERROR_HAL;
     }
 
+
+
     return K230_UART_OK;
+}
+
+void K230_UART_SetTransport(K230_UART_Transport_t transport)
+{
+    if ((transport != K230_UART_TRANSPORT_UART5) &&
+        (transport != K230_UART_TRANSPORT_USART1))
+    {
+        return;
+    }
+
+    if (!k230_tx_active)
+    {
+        k230_transport = transport;
+    }
+}
+
+void K230_UART_FeedByte(K230_UART_Transport_t transport, uint8_t data)
+{
+    if (!k230_initialized || (transport != k230_transport))
+    {
+        return;
+    }
+
+    K230_UART_PushRxBytes(&data, 1U);
 }
 
 void K230_UART_Process(void)
@@ -586,23 +632,45 @@ K230_UART_Result_t K230_UART_SendHeartbeat(uint8_t mcu_state)
                                1U);
 }
 
+K230_UART_Result_t K230_UART_SendStatus(uint8_t mcu_state,
+                                         uint8_t active_job,
+                                         uint32_t x_pulses,
+                                         uint32_t y_pulses,
+                                         uint32_t z_depth_pulses)
+{
+    uint8_t payload[14];
+
+    payload[0] = mcu_state;
+    payload[1] = active_job;
+    K230_UART_PutLe32(&payload[2], x_pulses);
+    K230_UART_PutLe32(&payload[6], y_pulses);
+    K230_UART_PutLe32(&payload[10], z_depth_pulses);
+    return K230_UART_SendFrame(K230_UART_MSG_MCU_STATUS,
+                               0U,
+                               payload,
+                               (uint16_t)sizeof(payload));
+}
+
 bool K230_UART_DecodePlanReady(const K230_UART_Frame_t *frame,
                                K230_UART_PlanReady_t *plan)
+
+
 {
     if ((frame == NULL) ||
         (plan == NULL) ||
         (frame->type != K230_UART_MSG_PLAN_READY) ||
-        (frame->payload_length != 13U))
+        (frame->payload_length != 14U))
     {
         return false;
     }
 
-    plan->count = frame->payload[0];
-    plan->width_dmm = K230_UART_GetLe16(&frame->payload[1]);
-    plan->height_dmm = K230_UART_GetLe16(&frame->payload[3]);
-    plan->source_frame = K230_UART_GetLe32(&frame->payload[5]);
-    plan->validity_ms = K230_UART_GetLe16(&frame->payload[9]);
-    plan->confidence = K230_UART_GetLe16(&frame->payload[11]);
+    plan->mode_id = frame->payload[0];
+    plan->count = frame->payload[1];
+    plan->width_dmm = K230_UART_GetLe16(&frame->payload[2]);
+    plan->height_dmm = K230_UART_GetLe16(&frame->payload[4]);
+    plan->source_frame = K230_UART_GetLe32(&frame->payload[6]);
+    plan->validity_ms = K230_UART_GetLe16(&frame->payload[10]);
+    plan->confidence = K230_UART_GetLe16(&frame->payload[12]);
     return true;
 }
 
@@ -727,7 +795,10 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t size)
         size = K230_UART_RX_DMA_BUFFER_SIZE;
     }
 
-    K230_UART_PushRxBytes(k230_rx_dma_buffer, size);
+    if (k230_transport == K230_UART_TRANSPORT_UART5)
+    {
+        K230_UART_PushRxBytes(k230_rx_dma_buffer, size);
+    }
     (void)K230_UART_StartReceive();
 }
 
@@ -735,7 +806,7 @@ void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
 {
     uint32_t primask;
 
-    if (huart->Instance != K230_UART_INSTANCE)
+    if (huart != K230_UART_GetTxHandle())
     {
         return;
     }

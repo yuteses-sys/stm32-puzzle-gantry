@@ -427,6 +427,26 @@
               <FilePath>../HARDWARE/bsp_motor/gantry_axis.c</FilePath>
             </File>
             <File>
+              <FileName>gantry_app.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../HARDWARE/bsp_app/gantry_app.c</FilePath>
+            </File>
+            <File>
+              <FileName>task_manager.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../HARDWARE/bsp_app/task_manager.c</FilePath>
+            </File>
+            <File>
+              <FileName>task1.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../HARDWARE/bsp_app/task1.c</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_magnet_key.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../HARDWARE/bsp_magnet_key.c</FilePath>
+            </File>
+            <File>
               <FileName>bsp_servo.c</FileName>
               <FileType>1</FileType>
               <FilePath>../HARDWARE/bsp_servo.c</FilePath>

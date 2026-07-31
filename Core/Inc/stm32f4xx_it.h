@@ -58,6 +58,7 @@ void SysTick_Handler(void);
 void DMA1_Stream0_IRQHandler(void);
 void UART5_IRQHandler(void);
 /* USER CODE BEGIN EFP */
+void USART1_IRQHandler(void);
 
 /* USER CODE END EFP */
 
